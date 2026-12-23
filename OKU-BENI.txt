@@ -1,0 +1,11 @@
+SABAH AKSAM DUALARI - KURULUM
+
+Bu klasor kurulabilir bir web uygulamasidir (PWA). Telefona kurulabilmesi icin
+bir kez https adresinde yayinlanmasi gerekir. En kolay yol:
+
+1) https://app.netlify.com/drop adresini ac, bu klasoru (veya zip'i acip icindekileri) surukle birak.
+   (Alternatif: Cloudflare Pages veya GitHub Pages.)
+2) Verilen https adresini telefonda ac.
+3) Android (Chrome): menu > "Uygulamayi yukle" / "Ana ekrana ekle".
+   iPhone (Safari): Paylas > "Ana Ekrana Ekle".
+4) Ilk acilistan sonra internetsiz de calisir.

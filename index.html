@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Duâlar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Sabah Akşam Duâları</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0f5b4a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<style>
+/* Layout: one narrow column of dua cards under a sticky Sabah/Akşam switch. Each card = Arabic, okunuş, meal, tap counter. */
+:root {
+  --bg: #f4f1e8;
+  --surface: #fffdf7;
+  --fg: #1d2b27;
+  --muted: #5d6b66;
+  --line: #ddd5bf;
+  --emerald: #0f5b4a;
+  --emerald-ink: #ffffff;
+  --gold: #a9801f;
+  --gold-soft: #f1e5c2;
+  --done: #0f5b4a;
+  --arabic: #0c4a3c;
+  --font-text: "Literata", Georgia, "Times New Roman", serif;
+  --font-ar: "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1b17; --surface: #14271f; --fg: #e9e6da; --muted: #9fb0a9; --line: #274238;
+    --emerald: #3fae92; --emerald-ink: #06231b; --gold: #e0b95a; --gold-soft: #2b2a1a;
+    --done: #e0b95a; --arabic: #f1ead2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1b17; --surface: #14271f; --fg: #e9e6da; --muted: #9fb0a9; --line: #274238;
+  --emerald: #3fae92; --emerald-ink: #06231b; --gold: #e0b95a; --gold-soft: #2b2a1a;
+  --done: #e0b95a; --arabic: #f1ead2;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-text); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap { max-width: 640px; margin: 0 auto; }
+
+.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); padding: 12px 0 10px; border-bottom: 1px solid var(--line);
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: var(--bg);
+}
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.brand h1 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: .01em; }
+.brand .date { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seg button {
+  font: inherit; font-weight: 600; font-size: .95rem; min-height: 44px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--emerald); color: var(--emerald-ink); }
+.seg button:focus-visible, .count:focus-visible, .mini:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.prog { margin-top: 10px; display: flex; align-items: center; gap: 12px; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .25s; }
+
+main { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 14px; min-width: 0; }
+.card.is-done { border-color: var(--gold); }
+.head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; min-width: 0; }
+.no {
+  flex: none; min-width: 34px; height: 34px; padding: 0 6px; display: grid; place-items: center;
+  background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold);
+  border-radius: 8px; font-weight: 600; font-size: .85rem; font-variant-numeric: tabular-nums;
+}
+.head h2 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+.tag { margin-left: auto; flex: none; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; }
+.ar {
+  direction: rtl; text-align: center; font-family: var(--font-ar); color: var(--arabic);
+  font-size: clamp(1.55rem, 6.4vw, 2.05rem); line-height: 2.15; margin: 4px 0 10px;
+  overflow-wrap: anywhere;
+}
+.ok { margin: 0 0 10px; font-style: italic; color: var(--fg); font-size: .98rem; }
+.meal { margin: 0; padding: 10px 12px; border-left: 3px solid var(--gold); background: var(--gold-soft); border-radius: 0 8px 8px 0; font-size: .92rem; color: var(--fg); }
+.lbl { display: block; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; font-style: normal; }
+details { margin-top: 10px; font-size: .88rem; color: var(--muted); }
+summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+details p { margin: 4px 0 0; }
+.sub { margin: 8px 0 0; font-size: .85rem; color: var(--muted); }
+
+.counter { margin-top: 14px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: stretch; }
+.count {
+  font: inherit; min-height: 64px; border-radius: 12px; border: 2px solid var(--emerald);
+  background: var(--emerald); color: var(--emerald-ink); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none;
+}
+.count:active { transform: scale(.985); }
+.count .n { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.count .of { font-size: .95rem; opacity: .8; font-variant-numeric: tabular-nums; }
+.count.single { background: transparent; color: var(--emerald); min-height: 50px; font-weight: 600; font-size: 1rem; }
+.count.done { background: var(--done); border-color: var(--done); color: var(--emerald-ink); }
+.count.done .n, .count.done .of, .count.single.done { color: var(--emerald-ink); }
+.mini {
+  font: inherit; font-size: .8rem; min-width: 52px; border: 1px solid var(--line); background: transparent;
+  color: var(--muted); border-radius: 12px; cursor: pointer; padding: 0 8px;
+}
+.mini:disabled { opacity: .4; cursor: default; }
+.single-row { grid-template-columns: 1fr auto; }
+
+footer { margin-top: 24px; text-align: center; font-size: .8rem; color: var(--muted); }
+footer button { font: inherit; font-size: .8rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 8px 16px; min-height: 40px; cursor: pointer; margin-bottom: 14px; }
+footer p { margin: 0 auto; max-width: 46ch; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } .count:active { transform: none; } }
+</style>
+
+<div class="top">
+  <div class="wrap">
+    <div class="brand"><h1>Sabah Akşam Duâları</h1><span class="date" id="date"></span></div>
+    <div class="seg" role="group" aria-label="Vakit">
+      <button type="button" id="b-s" aria-pressed="true">Sabah</button>
+      <button type="button" id="b-a" aria-pressed="false">Akşam</button>
+    </div>
+    <div class="prog"><span id="ptxt">0 / 0 tamamlandı</span><div class="bar"><i id="pbar"></i></div></div>
+  </div>
+</div>
+<div class="wrap">
+  <main id="list"></main>
+  <footer>
+    <button type="button" id="resetAll">Bu vaktin sayaçlarını sıfırla</button>
+    <p>Arapça metin ve Türkçe meal, Hısnü’l-Müslim (Said el-Kahtânî) Türkçe çevirisindeki sabah ve akşam duâlarından alınmıştır. Okunuşlar ayrıca yazılmıştır; kesin kullanım için güvenilir bir kaynakla karşılaştır. Sayaçlar her gün sıfırlanır.</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var BSM = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+  var TEVHID = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ";
+  var TEVHID_OK = "Lâ ilâhe illallâhü vahdehû lâ şerîke leh, lehül-mülkü ve lehül-hamdü ve hüve alâ külli şey’in kadîr.";
+  var TEVHID_ML = "Allah’tan başka hak ilah yoktur. O, birdir ve ortağı yoktur. Mülk O’nundur, hamd da O’nadır. O, her şeye gücü yetendir.";
+
+  /* only: "s" = sadece sabah, "a" = sadece akşam. Alanların sonundaki A harfi akşam metnidir. */
+  var ITEMS = [
+    { id: "0", no: "", t: "Başlangıç", n: 1,
+      ar: "الْحَمْدُ لِلَّهِ وَحْدَهُ، وَالصَّلَاةُ وَالسَّلَامُ عَلَى مَنْ لَا نَبِيَّ بَعْدَهُ",
+      ok: "El-hamdü lillâhi vahdeh, ves-salâtü ves-selâmü alâ men lâ nebiyye ba’deh.",
+      ml: "Hamd, yalnızca Allah’adır. Salât ve selâm, kendisinden sonra nebi gelmeyecek olan Muhammed -sallallahu aleyhi ve sellem-’e olsun." },
+
+    { id: "75", no: "75", t: "Âyetü’l-Kürsî", n: 1,
+      ar: "اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ، لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ، لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ، مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ، يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ، وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ، وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ، وَلَا يَئُودُهُ حِفْظُهُمَا، وَهُوَ الْعَلِيُّ الْعَظِيمُ",
+      ok: "Allâhü lâ ilâhe illâ hüvel-hayyül-kayyûm, lâ te’huzühû sinetüv ve lâ nevm, lehû mâ fîs-semâvâti ve mâ fîl-ard, men zellezî yeşfeu indehû illâ bi iznih, ya’lemü mâ beyne eydîhim ve mâ halfehüm, ve lâ yühîtûne bi şey’in min ilmihî illâ bi mâ şâ’, vesia kürsiyyühüs-semâvâti vel-ard, ve lâ yeûdühû hıfzuhümâ, ve hüvel-aliyyül-azîm.",
+      ml: "Allah, O’ndan başka hak ilah olmayan, kendisini uyuklama ve uyku tutmayan, Hayy, Kayyûm’dur (her an yarattıklarınızı gözetleyendir). Göklerde ve yerde ne varsa O’nundur. O’nun izni olmadan katında şefaat edecek kimdir? Onların işlediklerini, işleyeceklerini bilir. O’nun dilediğinden başka ilminden hiçbir şeyi kavrayamazlar. Kürsüsü gökleri ve yeri kuşatmıştır. Göklerin ve yerin gözetilmesi O’na ağır gelmez. O yücedir, büyüktür." },
+
+    { id: "76a", no: "76", t: "İhlâs Sûresi", n: 3,
+      ar: BSM + "<br>قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ",
+      ok: "Bismillâhirrahmânirrahîm. Kul hüvallâhü ehad. Allâhüs-samed. Lem yelid ve lem yûled. Ve lem yekün lehû küfüven ehad.",
+      ml: "De ki: O Allah birdir. Allah Samed’dir (her şeyden müstağnidir ve her şey O’na muhtaçtır). O doğurmamış ve doğmamıştır. Hiçbir şey O’na denk değildir." },
+    { id: "76b", no: "76", t: "Felak Sûresi", n: 3,
+      ar: BSM + "<br>قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِنْ شَرِّ مَا خَلَقَ، وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+      ok: "Bismillâhirrahmânirrahîm. Kul e’ûzü bi rabbil-felak. Min şerri mâ halak. Ve min şerri gâsikın izâ vekab. Ve min şerrin-neffâsâti fîl-ukad. Ve min şerri hâsidin izâ hased.",
+      ml: "De ki: Yarattıklarının şerrinden, bastırdığı zaman karanlığın şerrinden, düğümlere üfleyen büyücülerin şerrinden, hased ettiği zaman hasetçilerin şerrinden, tan yerini ağartan Rabbe sığınırım." },
+    { id: "76c", no: "76", t: "Nâs Sûresi", n: 3,
+      ar: BSM + "<br>قُلْ أَعُوذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلَهِ النَّاسِ، مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ",
+      ok: "Bismillâhirrahmânirrahîm. Kul e’ûzü bi rabbin-nâs. Melikin-nâs. İlâhin-nâs. Min şerril-vesvâsil-hannâs. Ellezî yüvesvisü fî sudûrin-nâs. Minel-cinneti ven-nâs.",
+      ml: "De ki: İnsanlar ve cinlerden olup insanların göğüslerine vesvese veren o sinsi vesvesecinin şerrinden, insanların Rabbi, insanların hükümdârı ve insanların ilahı olan Allah’a sığınırım." },
+
+    { id: "77", no: "77", t: "Mülk Allah’a âittir", n: 1,
+      ar: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",
+      arA: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",
+      ok: "Esbahnâ ve esbahal-mülkü lillâh, vel-hamdü lillâh, lâ ilâhe illallâhü vahdehû lâ şerîke leh, lehül-mülkü ve lehül-hamdü ve hüve alâ külli şey’in kadîr. Rabbi es’elüke hayra mâ fî hâzel-yevmi ve hayra mâ ba’deh, ve e’ûzü bike min şerri mâ fî hâzel-yevmi ve şerri mâ ba’deh. Rabbi e’ûzü bike minel-keseli ve sûil-kiber. Rabbi e’ûzü bike min azâbin fin-nâri ve azâbin fîl-kabr.",
+      okA: "Emseynâ ve emsel-mülkü lillâh, vel-hamdü lillâh, lâ ilâhe illallâhü vahdehû lâ şerîke leh, lehül-mülkü ve lehül-hamdü ve hüve alâ külli şey’in kadîr. Rabbi es’elüke hayra mâ fî hâzihil-leyleti ve hayra mâ ba’dehâ, ve e’ûzü bike min şerri mâ fî hâzihil-leyleti ve şerri mâ ba’dehâ. Rabbi e’ûzü bike minel-keseli ve sûil-kiber. Rabbi e’ûzü bike min azâbin fin-nâri ve azâbin fîl-kabr.",
+      ml: "Mülk, devamlı Allah’a âit bir halde sabahladık. Hamd Allah’adır. Allah’tan başka hak ilah yoktur. O, tektir ve ortağı yoktur. Mülk O’nundur. Hamd da O’nadır. O, her şeye gücü yetendir. Rabbim! Senden bu günde ve bu günden sonra iyiliklerini isterim; bu günün şerrinden ve bu günden sonra (meydana gelecek olan) şerden de sana sığınırım. Rabbim! Tembellikten ve (aklını yitirmek ve bunamak gibi) kötü yaşlılıktan sana sığınırım. Rabbim! Cehennem ve kabir azabından sana sığınırım.",
+      mlA: "Mülk, devamlı Allah’a âit bir halde akşamladık. Hamd Allah’adır. Allah’tan başka hak ilah yoktur. O, tektir ve ortağı yoktur. Mülk O’nundur. Hamd da O’nadır. O, her şeye gücü yetendir. Rabbim! Senden bu gece olan ve bu geceden sonra (meydana gelecek olan dünya ve âhiret) iyilikleri isterim; bu gecenin şerrinden ve bu geceden sonra (meydana gelecek olan) şerden de sana sığınırım. Rabbim! Tembellikten ve (aklını yitirmek ve bunamak gibi) kötü yaşlılıktan sana sığınırım. Rabbim! Cehennem ve kabir azabından sana sığınırım." },
+
+    { id: "78", no: "78", t: "Seninle sabahlar, seninle akşamlarız", n: 1,
+      ar: "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ",
+      arA: "اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ",
+      ok: "Allâhümme bike esbahnâ, ve bike emseynâ, ve bike nahyâ, ve bike nemûtü, ve ileyken-nüşûr.",
+      okA: "Allâhümme bike emseynâ, ve bike esbahnâ, ve bike nahyâ, ve bike nemûtü, ve ileykel-masîr.",
+      ml: "Allahım! Senin (nimetin, koruman ve zikrin) ile sabahlarız ve senin ile akşamlarız. Senin yardımınla yaşar ve senin yardımınla ölürüz. Ve (kıyâmet günü) dönüş, yalnızca sanadır.",
+      mlA: "Allahım! Senin (nimetin, koruman ve zikrin) ile akşamlarız ve senin ile sabahlarız. Senin yardımınla yaşar ve yine senin yardımınla ölürüz. Ve (kıyâmet günü) dönüş, yalnızca sanadır." },
+
+    { id: "79", no: "79", t: "Seyyidü’l-İstiğfâr", n: 1,
+      ar: "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
+      ok: "Allâhümme ente rabbî lâ ilâhe illâ ente, halaktenî ve ene abdüke, ve ene alâ ahdike ve va’dike mesteta’tü, e’ûzü bike min şerri mâ sana’tü, ebûü leke bi ni’metike aleyye, ve ebûü bi zenbî fağfir lî fe innehû lâ yağfirüz-zünûbe illâ ente.",
+      ml: "Allahım! Sen benim Rabbimsin. Senden başka hak ilah yoktur. Beni sen yarattın ve ben senin kulunum. Gücüm yettiğince sana verdiğim söz (ulûhiyetini ve vahdâniyetini itiraf etme sözü) üzereyim. Yaptıklarımın şerrinden sana sığınırım. Üzerimdeki nimetini itiraf ediyorum. İşlediğim günahlarımı kabul ediyorum. Beni bağışla. Zirâ günahları ancak sen bağışlarsın.",
+      note: "Kim bunu akşamladığında inanarak söyler de o gece ölürse cennete girer. Sabahladığında yaparsa da böyledir. (Buhârî)" },
+
+    { id: "80", no: "80", t: "Şahit tutma duâsı", n: 4,
+      ar: "اللَّهُمَّ إِنِّي أَصْبَحْتُ أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ",
+      arA: "اللَّهُمَّ إِنِّي أَمْسَيْتُ أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ",
+      ok: "Allâhümme innî esbahtü üşhidüke ve üşhidü hamelete arşike, ve melâiketeke ve cemîa halkık, enneke entallâhü lâ ilâhe illâ ente vahdeke lâ şerîke lek, ve enne Muhammeden abdüke ve resûlük.",
+      okA: "Allâhümme innî emseytü üşhidüke ve üşhidü hamelete arşike, ve melâiketeke ve cemîa halkık, enneke entallâhü lâ ilâhe illâ ente vahdeke lâ şerîke lek, ve enne Muhammeden abdüke ve resûlük.",
+      ml: "Allahım! Senin, senden başka hak ilah olmayan Allah olduğuna ve Muhammed -sallallahu aleyhi ve sellem-’in de senin kulun ve elçin olduğuna; Seni, senin arşını taşıyanları, meleklerini ve bütün yarattıklarını şahit tutarak sabahladım.",
+      mlA: "Allahım! Senin, senden başka hak ilah olmayan Allah olduğuna ve Muhammed -sallallahu aleyhi ve sellem-’in de senin kulun ve elçin olduğuna; Seni, senin arşını taşıyanları, meleklerini ve bütün yarattıklarını şahit tutarak akşamladım.",
+      note: "Kim bunu sabahladığı veya akşamladığı zaman dört kere söylerse, Allah onu Cehennem’den azad eder." },
+
+    { id: "81", no: "81", t: "Nimet yalnızca sendendir", n: 1,
+      ar: "اللَّهُمَّ مَا أَصْبَحَ بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ",
+      arA: "اللَّهُمَّ مَا أَمْسَى بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ",
+      ok: "Allâhümme mâ esbaha bî min ni’metin ev bi ehadin min halkıke fe minke vahdeke lâ şerîke lek, felekel-hamdü ve lekeş-şükr.",
+      okA: "Allâhümme mâ emsâ bî min ni’metin ev bi ehadin min halkıke fe minke vahdeke lâ şerîke lek, felekel-hamdü ve lekeş-şükr.",
+      ml: "Allahım! Benim veya kullarından birisinin yanında sabaha çıkan her nimet, yalnızca sendendir. Senin ortağın yoktur. Hamd, yalnızca sanadır. Şükür de sanadır.",
+      mlA: "Allahım! Benim veya kullarından birisinin yanında akşama çıkan her nimet, yalnızca sendendir. Senin ortağın yoktur. Hamd, yalnızca sanadır. Şükür de sanadır.",
+      note: "Kim bunu sabahladığı zaman söylerse, gününün şükrünü eda etmiştir. Kim de bunu akşamladığı zaman söylerse, gecesinin şükrünü eda etmiştir." },
+
+    { id: "82", no: "82", t: "Âfiyet duâsı", n: 3,
+      ar: "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ. اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْكُفْرِ وَالْفَقْرِ، وَأَعُوذُ بِكَ مِنْ عَذَابِ الْقَبْرِ، لَا إِلَهَ إِلَّا أَنْتَ",
+      ok: "Allâhümme âfinî fî bedenî, Allâhümme âfinî fî sem’î, Allâhümme âfinî fî basarî, lâ ilâhe illâ ente. Allâhümme innî e’ûzü bike minel-küfri vel-fakr, ve e’ûzü bike min azâbil-kabr, lâ ilâhe illâ ente.",
+      ml: "Allahım! Bedenime âfiyet ver. Allahım! Kulağıma âfiyet ver. Allahım! Gözüme âfiyet ver. Senden başka hak ilah yoktur. Allahım! Küfürden ve fakirlikten sana sığınırım. Kabir azabından sana sığınırım. Senden başka hak ilah yoktur." },
+
+    { id: "83", no: "83", t: "Hasbiyallâhü", n: 7,
+      ar: "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ",
+      ok: "Hasbiyallâhü lâ ilâhe illâ hüve, aleyhi tevekkeltü ve hüve rabbül-arşil-azîm.",
+      ml: "Allah bana yeter. O’ndan başka hak ilah yoktur. Ben, yalnızca O’na tevekkül ettim. O, yüce arşın Rabbidir.",
+      note: "Kim bunu sabahladığı ve akşamladığı zaman yedi kere söylerse, onu üzen dünya ve âhiret işlerinde Allah kâfidir." },
+
+    { id: "84", no: "84", t: "Af ve âfiyet duâsı", n: 1,
+      ar: "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي وَآمِنْ رَوْعَاتِي، اللَّهُمَّ احْفَظْنِي مِنْ بَيْنِ يَدَيَّ، وَمِنْ خَلْفِي، وَعَنْ يَمِينِي، وَعَنْ شِمَالِي، وَمِنْ فَوْقِي، وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي",
+      ok: "Allâhümme innî es’elükel-afve vel-âfiyete fid-dünyâ vel-âhireh. Allâhümme innî es’elükel-afve vel-âfiyete fî dînî ve dünyâye ve ehlî ve mâlî. Allâhümmestür avrâtî ve âmin rev’âtî. Allâhümmahfaznî min beyni yedeyye ve min halfî ve an yemînî ve an şimâlî ve min fevkî, ve e’ûzü bi azametike en üğtâle min tahtî.",
+      ml: "Allahım! Dünya ve âhirette senden af ve âfiyet dilerim. Allahım! Dinim, dünyam, âilem ve malım hakkında senden af ve âfiyet dilerim. Allahım! Ayıplarımı gizle ve beni korkularımdan emin kıl. Allahım! Beni önümden, arkamdan, sağımdan, solumdan ve üstümden (gelecek belâlara karşı) koru. Altımdan yere batırılarak helak edilmekten senin azametine sığınırım." },
+
+    { id: "85", no: "85", t: "Nefsin ve şeytanın şerrinden sığınma", n: 1,
+      ar: "اللَّهُمَّ عَالِمَ الْغَيْبِ وَالشَّهَادَةِ فَاطِرَ السَّمَاوَاتِ وَالْأَرْضِ، رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَعُوذُ بِكَ مِنْ شَرِّ نَفْسِي، وَمِنْ شَرِّ الشَّيْطَانِ وَشِرْكِهِ، وَأَنْ أَقْتَرِفَ عَلَى نَفْسِي سُوءًا أَوْ أَجُرَّهُ إِلَى مُسْلِمٍ",
+      ok: "Allâhümme âlimel-gaybi veş-şehâdeh, fâtırıs-semâvâti vel-ard, rabbe külli şey’in ve melîkeh, eşhedü en lâ ilâhe illâ ente, e’ûzü bike min şerri nefsî, ve min şerriş-şeytâni ve şirkih, ve en akterife alâ nefsî sûen ev ecürrahû ilâ müslim.",
+      ml: "Gizli ve âşikarı bilen, göklerin ve yerin yaratıcısı Allahım! Her şeyin Rabbi ve sahibi! Senden başka hak ilah olmadığına şehâdet ederim. Nefsimin şerrinden sana sığınırım. Şeytan ve şirkinin şerrinden, nefsime kötülük etmekten veya o kötülüğü bir müslümana götürmekten sana sığınırım." },
+
+    { id: "86", no: "86", t: "Adıyla hiçbir şeyin zarar veremediği Allah", n: 3,
+      ar: "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+      ok: "Bismillâhillezî lâ yedurru me’asmihî şey’ün fîl-ardı ve lâ fîs-semâi ve hüves-semîul-alîm.",
+      ml: "İsmiyle yerde ve gökte hiçbir şeyin zarar veremediği Allah’ın adıyla (sığınırım). O, hakkıyla işiten, her şeyi hakkıyla bilendir.",
+      note: "Sabah ve akşam üç kere söyleyene hiçbir şey zarar veremez." },
+
+    { id: "87", no: "87", t: "Rab olarak Allah’tan râzı oldum", n: 3,
+      ar: "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا",
+      ok: "Radîtü billâhi rabben, ve bil-İslâmi dînen, ve bi Muhammedin sallallâhü aleyhi ve sellem nebiyyâ.",
+      ml: "Rab olarak Allah’tan, dîn olarak İslam’dan, nebi olarak Muhammed -sallallahu aleyhi ve sellem-’den râzı oldum.",
+      note: "Bunu sabah ve akşam üç kere söyleyeni razı etmesi, kıyamet günü Allah üzerine hak olur." },
+
+    { id: "88", no: "88", t: "Yâ Hayyü yâ Kayyûm", n: 1,
+      ar: "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ",
+      ok: "Yâ hayyü yâ kayyûmü bi rahmetike estegîs, aslıh lî şe’nî küllehû, ve lâ tekilnî ilâ nefsî tarfete ayn.",
+      ml: "Ya Hayy, Ya Kayyûm! Senin rahmetinle yardım dilerim. Bütün işlerimi düzelt ve göz açıp kapayınca kadar -bile olsa- beni nefsime bırakma." },
+
+    { id: "89", no: "89", t: "Günün hayrını dileme", n: 1,
+      ar: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذَا الْيَوْمِ: فَتْحَهُ وَنَصْرَهُ وَنُورَهُ وَبَرَكَتَهُ وَهُدَاهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهِ وَشَرِّ مَا بَعْدَهُ",
+      arA: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذِهِ اللَّيْلَةِ: فَتْحَهَا وَنَصْرَهَا وَنُورَهَا وَبَرَكَتَهَا وَهُدَاهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهَا وَشَرِّ مَا بَعْدَهَا",
+      ok: "Esbahnâ ve esbahal-mülkü lillâhi rabbil-âlemîn. Allâhümme innî es’elüke hayra hâzel-yevm: fethahû ve nasrahû ve nûrahû ve bereketehû ve hüdâh, ve e’ûzü bike min şerri mâ fîhi ve şerri mâ ba’deh.",
+      okA: "Emseynâ ve emsel-mülkü lillâhi rabbil-âlemîn. Allâhümme innî es’elüke hayra hâzihil-leyleh: fethahâ ve nasrahâ ve nûrahâ ve bereketehâ ve hüdâhâ, ve e’ûzü bike min şerri mâ fîhâ ve şerri mâ ba’dehâ.",
+      ml: "Mülk, Âlemlerin Rabbi Allah’a devamlı âit bir halde sabahladık. Allahım! Senden bu günün iyiliğini, zaferini, (ilim ve amelde muvaffak olmak sûretiyle) nûrunu, (kolay helal rızık kazanmak sûretiyle) bereketini ve hidâyetini dilerim. Onda ve sonrasındaki şerden de sana sığınırım.",
+      mlA: "Mülk, Âlemlerin Rabbi Allah’a devamlı âit olduğu halde akşamladık. Allahım! Senden bu gecenin iyiliğini, fethini, zaferini, nûrunu, bereketini ve hidâyetini dilerim. Onda ve sonrasındaki şerden sana sığınırım." },
+
+    { id: "90", no: "90", t: "İslâm fıtratı üzere", n: 1,
+      ar: "أَصْبَحْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ الْمُشْرِكِينَ",
+      arA: "أَمْسَيْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ الْمُشْرِكِينَ",
+      ok: "Esbahnâ alâ fıtratil-İslâm, ve alâ kelimetil-ihlâs, ve alâ dîni nebiyyinâ Muhammedin sallallâhü aleyhi ve sellem, ve alâ milleti ebînâ İbrâhîme hanîfen müslimen ve mâ kâne minel-müşrikîn.",
+      okA: "Emseynâ alâ fıtratil-İslâm, ve alâ kelimetil-ihlâs, ve alâ dîni nebiyyinâ Muhammedin sallallâhü aleyhi ve sellem, ve alâ milleti ebînâ İbrâhîme hanîfen müslimen ve mâ kâne minel-müşrikîn.",
+      ml: "İslâm fıtratı (hak dîni), ihlas kelimesi (kelime-i şehâdet) ve Nebîmiz Muhammed -sallallahu aleyhi ve sellem-’in dini üzere; hanif ve müslüman olan, müşriklerden olmayan babamız İbrahim’in milleti üzere sabahladık.",
+      mlA: "İslâm fıtratı (hak dîni), ihlas kelimesi (kelime-i şehâdet) ve Nebîmiz Muhammed -sallallahu aleyhi ve sellem-’in dini üzere; hanif ve müslüman olan, müşriklerden olmayan babamız İbrahim’in milleti üzere akşamladık." },
+
+    { id: "91", no: "91", t: "Sübhânallâhi ve bihamdih", n: 100,
+      ar: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+      ok: "Sübhânallâhi ve bihamdih.",
+      ml: "Allah’a hamd ederek O’nu tüm noksanlıklardan tenzih ederim.",
+      note: "Sabahladığı veya akşamladığı zaman yüz kere bunu söyleyen kimse, başkası da onun kadar veya daha çok söylemedikçe; kıyamet gününe onun getirdiğinden daha faziletli bir amel getiremez. (Müslim)" },
+
+    { id: "92", no: "92", t: "Tevhid (on kere)", n: 10,
+      ar: TEVHID, ok: TEVHID_OK, ml: TEVHID_ML,
+      sub: "On kere söylenir. Tembellik gösterilirse bir defa söylenir." },
+
+    { id: "93", no: "93", t: "Tevhid (yüz kere)", n: 100, only: "s",
+      ar: TEVHID, ok: TEVHID_OK, ml: TEVHID_ML,
+      sub: "Sabahlayınca yüz kere.",
+      note: "Bir günde yüz kere söyleyen, on köle azat etmiş kadar sevap alır. Ona yüz hasene yazılır, ondan yüz günah silinir ve akşamlayıncaya kadar o gün şeytandan korunur. (Buhârî, Müslim)" },
+
+    { id: "94", no: "94", t: "Tesbîh (üç kere)", n: 3, only: "s",
+      ar: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ",
+      ok: "Sübhânallâhi ve bihamdihî, adede halkıhî, ve ridâ nefsihî, ve zinete arşihî, ve midâde kelimâtih.",
+      ml: "Yarattıklarının sayısınca, kendisinin râzı olacağı kadar, arşının ağırlığınca ve kelimelerinin çokluğunca hamd ederek Allah’ı tüm noksanlıklardan tenzih ederim.",
+      sub: "Sabahlayınca üç kere." },
+
+    { id: "95", no: "95", t: "Faydalı ilim duâsı", n: 1, only: "s",
+      ar: "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا وَرِزْقًا طَيِّبًا وَعَمَلًا مُتَقَبَّلًا",
+      ok: "Allâhümme innî es’elüke ilmen nâfian, ve rızkan tayyiben, ve amelen mütekabbelâ.",
+      ml: "Allahım! Senden, faydalı bir ilim, helal bir rızık ve kabul olunan bir amel dilerim.",
+      sub: "Sabahlayınca." },
+
+    { id: "96", no: "96", t: "İstiğfâr", n: 100,
+      ar: "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
+      ok: "Estağfirullâhe ve etûbü ileyh.",
+      ml: "Allah’tan mağfiret diler ve O’na tevbe ederim.",
+      sub: "Günde yüz kere." },
+
+    { id: "97", no: "97", t: "Eksiksiz sözlere sığınma", n: 3, only: "a",
+      ar: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+      ok: "E’ûzü bi kelimâtillâhit-tâmmâti min şerri mâ halak.",
+      ml: "Yarattıklarının şerrinden, Allah’ın eksiksiz sözlerine (isimlerine ve kitaplarına) sığınırım.",
+      sub: "Akşamlayınca üç kere.",
+      note: "Kim akşamladığı zaman bunu üç kere söylerse, o gecenin humması ona zarar veremez." },
+
+    { id: "98", no: "98", t: "Salavât", n: 10,
+      ar: "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+      ok: "Allâhümme salli ve sellim alâ nebiyyinâ Muhammed.",
+      ml: "Allahım! Nebimiz Muhammed’e salât ve selâm eyle.",
+      note: "Kim sabahladığı zaman on kere ve akşamladığı zaman on kere bana salât getirirse, kıyamet günü şefaatim ona ulaşır." }
+  ];
+
+  var KEY = "sabah-aksam-dualari-v1";
+  var mem = null;
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function load() {
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!raw || raw.date !== today()) raw = { date: today(), mode: null, c: {} };
+    return raw;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
+  mem = load();
+  var mode = mem.mode || (new Date().getHours() < 15 ? "s" : "a");
+
+  var list = document.getElementById("list");
+  var bS = document.getElementById("b-s"), bA = document.getElementById("b-a");
+  var ptxt = document.getElementById("ptxt"), pbar = document.getElementById("pbar");
+
+  function pick(it, f) { return (mode === "a" && it[f + "A"]) || it[f]; }
+  function key(it) { return mode + ":" + it.id; }
+  function get(it) { return mem.c[key(it)] || 0; }
+  function visible() { return ITEMS.filter(function (it) { return !it.only || it.only === mode; }); }
+  function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function render() {
+    bS.setAttribute("aria-pressed", mode === "s");
+    bA.setAttribute("aria-pressed", mode === "a");
+    var html = "";
+    visible().forEach(function (it) {
+      var c = get(it), done = c >= it.n, single = it.n === 1;
+      html += '<section class="card' + (done ? " is-done" : "") + '" data-id="' + it.id + '">' +
+        '<div class="head">' + (it.no ? '<span class="no">' + it.no + "</span>" : "") +
+        "<h2>" + esc(it.t) + "</h2>" +
+        (it.only ? '<span class="tag">' + (it.only === "s" ? "Sabah" : "Akşam") + "</span>" : "") + "</div>" +
+        '<div class="ar" lang="ar">' + pick(it, "ar") + "</div>" +
+        '<p class="ok"><span class="lbl">Okunuşu</span>' + esc(pick(it, "ok")) + "</p>" +
+        '<p class="meal"><span class="lbl">Meâli</span>' + esc(pick(it, "ml")) + "</p>" +
+        (it.sub ? '<p class="sub">' + esc(it.sub) + "</p>" : "") +
+        (it.note ? "<details><summary>Fazileti</summary><p>" + esc(it.note) + "</p></details>" : "") +
+        '<div class="counter' + (single ? " single-row" : "") + '">' +
+        '<button type="button" class="count' + (single ? " single" : "") + (done ? " done" : "") + '" data-act="tap" aria-label="' + esc(it.t) + ' sayacı">' +
+        (single ? (done ? "Okudum ✓" : "Okudum")
+                : '<span class="n">' + c + '</span><span class="of">/ ' + it.n + (done ? " · tamam" : "") + "</span>") +
+        "</button>" +
+        (single ? "" : '<button type="button" class="mini" data-act="undo" aria-label="Bir geri al"' + (c ? "" : " disabled") + ">Geri</button>") +
+        '<button type="button" class="mini" data-act="reset" aria-label="Sıfırla"' + (c ? "" : " disabled") + ">Sıfırla</button>" +
+        "</div></section>";
+    });
+    list.innerHTML = html;
+    progress();
+  }
+
+  function progress() {
+    var v = visible(), d = v.filter(function (it) { return get(it) >= it.n; }).length;
+    ptxt.textContent = d + " / " + v.length + " tamamlandı";
+    pbar.style.width = (v.length ? (d / v.length) * 100 : 0) + "%";
+  }
+
+  function refresh(it, card) {
+    var c = get(it), done = c >= it.n, single = it.n === 1;
+    card.classList.toggle("is-done", done);
+    var btn = card.querySelector('[data-act="tap"]');
+    btn.classList.toggle("done", done);
+    btn.innerHTML = single ? (done ? "Okudum ✓" : "Okudum")
+      : '<span class="n">' + c + '</span><span class="of">/ ' + it.n + (done ? " · tamam" : "") + "</span>";
+    var u = card.querySelector('[data-act="undo"]'); if (u) u.disabled = !c;
+    card.querySelector('[data-act="reset"]').disabled = !c;
+    progress();
+  }
+
+  list.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]");
+    if (!b) return;
+    var card = b.closest(".card");
+    var it = ITEMS.filter(function (x) { return x.id === card.getAttribute("data-id"); })[0];
+    var k = key(it), c = get(it), act = b.getAttribute("data-act");
+    if (act === "tap") {
+      if (it.n === 1) { c = c >= 1 ? 0 : 1; buzz(c ? [20, 30, 20] : 8); }
+      else if (c < it.n) { c += 1; buzz(c >= it.n ? [30, 40, 30] : 10); }
+      else return;
+    } else if (act === "undo") { c = Math.max(0, c - 1); }
+    else if (act === "reset") { c = 0; }
+    if (c) mem.c[k] = c; else delete mem.c[k];
+    save(); refresh(it, card);
+  });
+
+  function setMode(m) { mode = m; mem.mode = m; save(); render(); window.scrollTo(0, 0); }
+  bS.addEventListener("click", function () { setMode("s"); });
+  bA.addEventListener("click", function () { setMode("a"); });
+  var armed = false, rb = document.getElementById("resetAll");
+  rb.addEventListener("click", function () {
+    if (!armed) { armed = true; rb.textContent = "Emin misin? Tekrar dokun"; setTimeout(function () { armed = false; rb.textContent = "Bu vaktin sayaçlarını sıfırla"; }, 3500); return; }
+    Object.keys(mem.c).forEach(function (k) { if (k.charAt(0) === mode) delete mem.c[k]; });
+    armed = false; rb.textContent = "Bu vaktin sayaçlarını sıfırla"; save(); render();
+  });
+
+  document.getElementById("date").textContent = new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" });
+  render();
+})();
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+
+</html>
